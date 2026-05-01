@@ -8,10 +8,19 @@
   },
   "scripts": {
     "start": "bun index.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "lint": "biome check --write --unsafe .",
+    "lint:check": "biome check --error-on-warnings .",
+    "format": "biome format --write .",
+    "format:check": "biome check --formatter-enabled=true --linter-enabled=false --assist-enabled=false .",
+    "precheck": "bun run format:check && bun run lint:check && bun run typecheck",
+    "ci": "lefthook run ci",
+    "prepare": "lefthook install"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.2.2",
     "@types/node": "^25.6.0",
+    "lefthook": "^1.13.5",
     "typescript": "^6.0.3"
   }
 }

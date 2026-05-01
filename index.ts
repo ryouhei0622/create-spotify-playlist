@@ -122,7 +122,9 @@ async function loadEnv(): Promise<EnvConfig> {
     return parseEnvFile(text);
   } catch (error) {
     if (getErrorCode(error) === "ENOENT") {
-      throw new Error(".env がありません。.env.example をコピーして作成してください。");
+      throw new Error(
+        ".env がありません。.env.example をコピーして作成してください。",
+      );
     }
     throw error;
   }
@@ -138,22 +140,30 @@ async function loadConfig(): Promise<PlaylistConfig> {
 
   const { name, public: isPublic, tracks } = parsed;
 
-  if (typeof name !== "string" || !Array.isArray(tracks) || tracks.length === 0) {
+  if (
+    typeof name !== "string" ||
+    !Array.isArray(tracks) ||
+    tracks.length === 0
+  ) {
     throw new Error("playlist-config.json の name または tracks が不正です。");
   }
 
   if (!tracks.every((track) => typeof track === "string")) {
-    throw new Error("playlist-config.json の tracks は文字列配列で指定してください。");
+    throw new Error(
+      "playlist-config.json の tracks は文字列配列で指定してください。",
+    );
   }
 
   if (typeof isPublic !== "boolean") {
-    throw new Error("playlist-config.json の public は true または false を指定してください。");
+    throw new Error(
+      "playlist-config.json の public は true または false を指定してください。",
+    );
   }
 
   return {
     name,
     public: isPublic,
-    tracks
+    tracks,
   };
 }
 
@@ -165,7 +175,13 @@ function createCodeChallenge(codeVerifier: string): string {
   return crypto.createHash("sha256").update(codeVerifier).digest("base64url");
 }
 
-function buildAuthorizeUrl({ clientId, redirectUri, codeChallenge, state, scopes }: AuthorizeUrlParams): string {
+function buildAuthorizeUrl({
+  clientId,
+  redirectUri,
+  codeChallenge,
+  state,
+  scopes,
+}: AuthorizeUrlParams): string {
   const url = new URL("https://accounts.spotify.com/authorize");
   url.search = new URLSearchParams({
     client_id: clientId,
@@ -174,30 +190,49 @@ function buildAuthorizeUrl({ clientId, redirectUri, codeChallenge, state, scopes
     code_challenge_method: "S256",
     code_challenge: codeChallenge,
     state,
-    scope: scopes.join(" ")
+    scope: scopes.join(" "),
   }).toString();
   return url.toString();
 }
 
-function waitForAuthorizationCode(redirectUri: string, expectedState: string): Promise<string> {
+function waitForAuthorizationCode(
+  redirectUri: string,
+  expectedState: string,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const redirectUrl = new URL(redirectUri);
     const port = Number(redirectUrl.port);
 
     if (!port) {
-      reject(new Error("SPOTIFY_REDIRECT_URI にはポートを含めてください。例: http://127.0.0.1:8787/callback"));
+      reject(
+        new Error(
+          "SPOTIFY_REDIRECT_URI にはポートを含めてください。例: http://127.0.0.1:8787/callback",
+        ),
+      );
       return;
     }
 
     let server: http.Server;
 
-    const timeoutId = setTimeout(() => {
-      server.close(() => reject(new Error("認証がタイムアウトしました。5分以内にブラウザで許可してください。")));
-    }, 5 * 60 * 1000);
+    const timeoutId = setTimeout(
+      () => {
+        server.close(() =>
+          reject(
+            new Error(
+              "認証がタイムアウトしました。5分以内にブラウザで許可してください。",
+            ),
+          ),
+        );
+      },
+      5 * 60 * 1000,
+    );
 
     server = http.createServer((req, res) => {
       const requestPath = req.url ?? "/";
-      const requestUrl = new URL(requestPath, `${redirectUrl.protocol}//${redirectUrl.host}`);
+      const requestUrl = new URL(
+        requestPath,
+        `${redirectUrl.protocol}//${redirectUrl.host}`,
+      );
 
       if (requestUrl.pathname !== redirectUrl.pathname) {
         res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
@@ -213,7 +248,9 @@ function waitForAuthorizationCode(redirectUri: string, expectedState: string): P
         res.writeHead(400, { "Content-Type": "text/plain; charset=utf-8" });
         res.end(`Spotify authorization failed: ${error}`);
         clearTimeout(timeoutId);
-        server.close(() => reject(new Error(`Spotify authorization failed: ${error}`)));
+        server.close(() =>
+          reject(new Error(`Spotify authorization failed: ${error}`)),
+        );
         return;
       }
 
@@ -240,7 +277,11 @@ function waitForAuthorizationCode(redirectUri: string, expectedState: string): P
     server.on("error", (error) => {
       clearTimeout(timeoutId);
       if (getErrorCode(error) === "EADDRINUSE") {
-        reject(new Error(`ポート ${redirectUrl.port} が使用中です。SPOTIFY_REDIRECT_URI のポートを変えるか、使用中のプロセスを停止してください。`));
+        reject(
+          new Error(
+            `ポート ${redirectUrl.port} が使用中です。SPOTIFY_REDIRECT_URI のポートを変えるか、使用中のプロセスを停止してください。`,
+          ),
+        );
         return;
       }
       reject(error);
@@ -254,44 +295,51 @@ async function exchangeCodeForToken({
   clientId,
   redirectUri,
   code,
-  codeVerifier
+  codeVerifier,
 }: TokenExchangeParams): Promise<TokenResponse> {
   const response = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: {
-      "Content-Type": "application/x-www-form-urlencoded"
+      "Content-Type": "application/x-www-form-urlencoded",
     },
     body: new URLSearchParams({
       client_id: clientId,
       grant_type: "authorization_code",
       code,
       redirect_uri: redirectUri,
-      code_verifier: codeVerifier
-    })
+      code_verifier: codeVerifier,
+    }),
   });
 
   if (!response.ok) {
-    throw new Error(`Token exchange failed: ${response.status} ${await response.text()}`);
+    throw new Error(
+      `Token exchange failed: ${response.status} ${await response.text()}`,
+    );
   }
 
   return (await response.json()) as TokenResponse;
 }
 
-async function refreshAccessToken({ clientId, refreshToken }: RefreshTokenParams): Promise<TokenResponse> {
+async function refreshAccessToken({
+  clientId,
+  refreshToken,
+}: RefreshTokenParams): Promise<TokenResponse> {
   const response = await fetch("https://accounts.spotify.com/api/token", {
     method: "POST",
     headers: {
-      "Content-Type": "application/x-www-form-urlencoded"
+      "Content-Type": "application/x-www-form-urlencoded",
     },
     body: new URLSearchParams({
       client_id: clientId,
       grant_type: "refresh_token",
-      refresh_token: refreshToken
-    })
+      refresh_token: refreshToken,
+    }),
   });
 
   if (!response.ok) {
-    throw new Error(`Token refresh failed: ${response.status} ${await response.text()}`);
+    throw new Error(
+      `Token refresh failed: ${response.status} ${await response.text()}`,
+    );
   }
 
   return (await response.json()) as TokenResponse;
@@ -302,33 +350,40 @@ async function readSavedToken(): Promise<SavedToken | null> {
     const text = await fs.readFile(TOKEN_PATH, "utf8");
     return JSON.parse(text) as SavedToken;
   } catch (error) {
-    if (getErrorCode(error) === "ENOENT" || error instanceof SyntaxError) return null;
+    if (getErrorCode(error) === "ENOENT" || error instanceof SyntaxError)
+      return null;
     throw error;
   }
 }
 
 async function saveToken(token: SavedToken): Promise<void> {
-  await fs.writeFile(TOKEN_PATH, JSON.stringify(token, null, 2), { mode: 0o600 });
+  await fs.writeFile(TOKEN_PATH, JSON.stringify(token, null, 2), {
+    mode: 0o600,
+  });
 }
 
 async function getAccessToken(env: EnvConfig): Promise<string> {
   const savedToken = await readSavedToken();
   const now = Date.now();
 
-  if (savedToken?.access_token && savedToken.expires_at && now < savedToken.expires_at - 60_000) {
+  if (
+    savedToken?.access_token &&
+    savedToken.expires_at &&
+    now < savedToken.expires_at - 60_000
+  ) {
     return savedToken.access_token;
   }
 
   if (savedToken?.refresh_token && env.SPOTIFY_CLIENT_ID) {
     const refreshed = await refreshAccessToken({
       clientId: env.SPOTIFY_CLIENT_ID,
-      refreshToken: savedToken.refresh_token
+      refreshToken: savedToken.refresh_token,
     });
 
     const nextToken: SavedToken = {
       access_token: refreshed.access_token,
       refresh_token: refreshed.refresh_token ?? savedToken.refresh_token,
-      expires_at: now + refreshed.expires_in * 1000
+      expires_at: now + refreshed.expires_in * 1000,
     };
 
     await saveToken(nextToken);
@@ -336,25 +391,33 @@ async function getAccessToken(env: EnvConfig): Promise<string> {
   }
 
   if (!env.SPOTIFY_CLIENT_ID || !env.SPOTIFY_REDIRECT_URI) {
-    throw new Error("SPOTIFY_CLIENT_ID または SPOTIFY_REDIRECT_URI が未設定です。");
+    throw new Error(
+      "SPOTIFY_CLIENT_ID または SPOTIFY_REDIRECT_URI が未設定です。",
+    );
   }
 
   const codeVerifier = createCodeVerifier();
   const codeChallenge = createCodeChallenge(codeVerifier);
   const state = crypto.randomBytes(16).toString("hex");
-  const scopes = ["playlist-modify-private", "playlist-modify-public", "user-read-private"];
+  const scopes = [
+    "playlist-modify-private",
+    "playlist-modify-public",
+    "user-read-private",
+  ];
   const authorizeUrl = buildAuthorizeUrl({
     clientId: env.SPOTIFY_CLIENT_ID,
     redirectUri: env.SPOTIFY_REDIRECT_URI,
     codeChallenge,
     state,
-    scopes
+    scopes,
   });
 
   console.log("1. Open this URL in your browser:");
   console.log(authorizeUrl);
   console.log("");
-  console.log(`2. After login, Spotify will redirect to ${env.SPOTIFY_REDIRECT_URI}`);
+  console.log(
+    `2. After login, Spotify will redirect to ${env.SPOTIFY_REDIRECT_URI}`,
+  );
   console.log("   This script is waiting for that callback...");
 
   const code = await waitForAuthorizationCode(env.SPOTIFY_REDIRECT_URI, state);
@@ -362,69 +425,96 @@ async function getAccessToken(env: EnvConfig): Promise<string> {
     clientId: env.SPOTIFY_CLIENT_ID,
     redirectUri: env.SPOTIFY_REDIRECT_URI,
     code,
-    codeVerifier
+    codeVerifier,
   });
 
   const nextToken: SavedToken = {
     access_token: token.access_token,
     refresh_token: token.refresh_token,
-    expires_at: Date.now() + token.expires_in * 1000
+    expires_at: Date.now() + token.expires_in * 1000,
   };
 
   await saveToken(nextToken);
   return nextToken.access_token;
 }
 
-async function spotifyRequest<T>(accessToken: string, url: string | URL, options: RequestInit = {}): Promise<T> {
+async function spotifyRequest<T>(
+  accessToken: string,
+  url: string | URL,
+  options: RequestInit = {},
+): Promise<T> {
   const response = await fetch(url, {
     ...options,
     headers: {
       Authorization: `Bearer ${accessToken}`,
       "Content-Type": "application/json",
-      ...(options.headers ?? {})
-    }
+      ...(options.headers ?? {}),
+    },
   });
 
   if (!response.ok) {
-    throw new Error(`Spotify API error: ${response.status} ${await response.text()}`);
+    throw new Error(
+      `Spotify API error: ${response.status} ${await response.text()}`,
+    );
   }
 
   return (await response.json()) as T;
 }
 
 async function getCurrentUser(accessToken: string): Promise<SpotifyUser> {
-  return spotifyRequest<SpotifyUser>(accessToken, "https://api.spotify.com/v1/me");
+  return spotifyRequest<SpotifyUser>(
+    accessToken,
+    "https://api.spotify.com/v1/me",
+  );
 }
 
-async function searchTrack(accessToken: string, query: string): Promise<SpotifyTrack | null> {
+async function searchTrack(
+  accessToken: string,
+  query: string,
+): Promise<SpotifyTrack | null> {
   const url = new URL("https://api.spotify.com/v1/search");
   url.search = new URLSearchParams({
     q: query,
     type: "track",
-    limit: "1"
+    limit: "1",
   }).toString();
 
   const data = await spotifyRequest<SearchTracksResponse>(accessToken, url);
   return data.tracks.items[0] ?? null;
 }
 
-async function createPlaylist(accessToken: string, config: PlaylistConfig): Promise<SpotifyPlaylist> {
-  return spotifyRequest<SpotifyPlaylist>(accessToken, "https://api.spotify.com/v1/me/playlists", {
-    method: "POST",
-    body: JSON.stringify({
-      name: config.name,
-      public: config.public
-    })
-  });
+async function createPlaylist(
+  accessToken: string,
+  config: PlaylistConfig,
+): Promise<SpotifyPlaylist> {
+  return spotifyRequest<SpotifyPlaylist>(
+    accessToken,
+    "https://api.spotify.com/v1/me/playlists",
+    {
+      method: "POST",
+      body: JSON.stringify({
+        name: config.name,
+        public: config.public,
+      }),
+    },
+  );
 }
 
-async function addTracks(accessToken: string, playlistId: string, uris: string[]): Promise<void> {
+async function addTracks(
+  accessToken: string,
+  playlistId: string,
+  uris: string[],
+): Promise<void> {
   for (let index = 0; index < uris.length; index += 100) {
     const chunk = uris.slice(index, index + 100);
-    await spotifyRequest(accessToken, `https://api.spotify.com/v1/playlists/${playlistId}/items`, {
-      method: "POST",
-      body: JSON.stringify({ uris: chunk })
-    });
+    await spotifyRequest(
+      accessToken,
+      `https://api.spotify.com/v1/playlists/${playlistId}/items`,
+      {
+        method: "POST",
+        body: JSON.stringify({ uris: chunk }),
+      },
+    );
   }
 }
 
@@ -454,7 +544,9 @@ async function main(): Promise<void> {
     }
 
     uris.push(track.uri);
-    console.log(`FOUND: ${track.name} - ${track.artists.map((artist) => artist.name).join(", ")}`);
+    console.log(
+      `FOUND: ${track.name} - ${track.artists.map((artist) => artist.name).join(", ")}`,
+    );
   }
 
   if (uris.length === 0) {
@@ -462,7 +554,9 @@ async function main(): Promise<void> {
   }
 
   const playlist = await createPlaylist(accessToken, config);
-  console.log(`Created playlist: ${playlist.name} (${playlist.external_urls.spotify})`);
+  console.log(
+    `Created playlist: ${playlist.name} (${playlist.external_urls.spotify})`,
+  );
 
   await addTracks(accessToken, playlist.id, uris);
   console.log(`Added ${uris.length} tracks.`);

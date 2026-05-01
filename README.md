@@ -29,6 +29,14 @@ bun run start
 bun run typecheck
 ```
 
+整形と lint:
+
+```bash
+bun run format
+bun run lint
+bun run lint:check
+```
+
 ## ファイル
 
 - `.env`
@@ -42,7 +50,10 @@ bun run typecheck
 ## 補足
 
 - パッケージ管理と実行ランタイムは `bun` 前提です
+- Yagura に合わせて `Biome` で format / lint を回します
 - 型チェック用に `typescript` と `@types/node` を devDependencies に入れています
+- `lefthook` を入れてあり、`bun install` 時に `pre-push` hook が入ります
+- `pre-push` では `format:check` `lint:check` `typecheck` を実行します
 - 初回認証後、トークンは `.spotify-token.json` に保存されます
 - 追加APIは 1 回 100 件までなので、スクリプト側で自動分割します
 - 検索結果は `limit=1` なので、同名曲が多い場合は検索文字列を少し具体化してください

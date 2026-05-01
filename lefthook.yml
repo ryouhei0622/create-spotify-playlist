@@ -1,0 +1,9 @@
+pre-push:
+  commands:
+    checks:
+      run: bun run precheck
+
+ci:
+  commands:
+    checks:
+      run: bun run precheck
